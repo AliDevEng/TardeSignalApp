@@ -1056,6 +1056,45 @@ the wire schema. `POST /api/v1/risk/position-size` validates the body at the edg
 (positive balance/risk/prices, `stop ≠ entry` → 422), wraps the result in the
 shared envelope, and persists nothing.
 
+### Smart-Money prompt hardening (analyst persona)
+
+The analyst persona that drives every signal lives in an editable Markdown file
+(`services/ai/prompts/hedge_fund_analyst.md`) — kept out of code so prompt
+engineering iterates without a deploy, while the strict JSON output contract stays
+in `BaseAIProvider._build_system_prompt` so its documented keys can never drift from
+`DualSignalDraft`. The persona was hardened from a competent top-down read into a
+trap-aware, Smart-Money one. Every added rule is grounded in data the pipeline
+*already* computes (no new inputs, no fabrication risk) and is aligned with the
+deterministic `SignalGate`, so the model stops emitting ideas the gate would veto:
+
+- **Smart-Money structure reasoning.** Explicit instructions to read
+  **premium/discount** location off the computed range (favour buys in the discount
+  half, sells in the premium half), map **liquidity** (swing/equal highs-lows are
+  resting stops, and the sweeps that hunt them), confirm a **structure shift**
+  (BOS/CHoCH) only on a *close*, not a wick (anti-fakeout), and refine entries into
+  an **order block / fair-value gap** rather than at-market — all derived from the
+  `StructureAnalyzer` snapshot and the recent-candle window already in the prompt.
+- **Liquidity-aware stops.** Stops go *beyond* the obvious liquidity pool (≈1–1.5×
+  ATR buffer), not on the visible swing price hunts first — the most common way a
+  correct directional call still loses.
+- **Earned, calibrated confidence.** The vague High/Medium/Low prose became a
+  **confluence-count rubric** with a rare **A+ tier (0.85+)** and an explicit
+  anti-inflation guard: confidence seeds the gate's `quality_score` and the
+  calibration scoreboard (Iteration 8), so inflating it only waves weak setups
+  through or logs them as misses.
+- **Pre-commit checklist.** A seven-point check (location, close-confirmed
+  structure, trend agreement, stop beyond liquidity, R:R ≥ 2, news, not-chasing) the
+  model runs before fixing confidence — each item mirrors a gate veto, so
+  high-confidence ideas survive the gate instead of being wasted on it.
+
+`AI_PROMPT_CANDLE_WINDOW` (default 20) is the dominant prompt-size lever: a full
+five-timeframe XAUUSD run with the hardened persona measures ~6k tokens, comfortably
+under the Groq free-tier 12k-tokens/min-per-request cap (lower it only for a tighter
+cap). Nothing here touches the JSON contract, the always-on dual-signal shape, or
+the gate's ownership of tradeability — it sharpens *how* the model reasons and
+grades, so the biases it commits to are better-located, trap-resistant, and honestly
+rated.
+
 ## 🧪 Run
 ```bash
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
@@ -1156,6 +1195,9 @@ AI_API_KEY=your_api_key_here
 # AI_TEMPERATURE=0.2
 # AI_MAX_TOKENS=1024
 # AI_TIMEOUT_SECONDS=30
+# Recent candles per timeframe in each prompt — the dominant prompt-size lever.
+# 20 fits the hardened persona (~6k tokens/run) under the Groq free-tier cap.
+AI_PROMPT_CANDLE_WINDOW=20
 
 MARKET_DATA_PROVIDER=twelve_data
 TWELVE_DATA_API_KEY=your_key_here

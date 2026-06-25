@@ -48,6 +48,11 @@ architecture stays fully multi-pair; only `ACTIVE_PAIRS` is narrowed.
 - 📊 Always-on **dual-signal** engine live: every run emits a **scalp** + a **swing**
   per pair from a **top-down multi-timeframe** read (5m → 1d), with a keep/adjust
   feedback loop on open signals.
+- 🧠 **Smart-Money-hardened analyst prompt:** the model reasons over premium/discount
+  location, liquidity (sweeps, stop-hunts), structure shifts (BOS/CHoCH confirmed on
+  a close), and order-block / fair-value-gap entries — with liquidity-aware stops and
+  a confluence-counted, gate-aligned confidence rubric, so high-confidence signals are
+  earned, not inflated. A deterministic gate still owns whether a bias is tradeable.
 - 🚧 **Next up — Phase 1.5 roadmap:** backend Iterations 6-11 / frontend 9-13. The
   keystone is **Iteration 6 (Signal Outcome Tracking)** — the platform generates
   signals but doesn't yet measure them.
