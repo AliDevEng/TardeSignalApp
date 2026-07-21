@@ -1,159 +1,165 @@
 # 🚀 TradeSignal AI 🌍📈🤖
 
-## ✨ Project Vibe
-Welcome to **TradeSignal AI** - a fullstack platform that analyzes Forex + Gold markets and generates structured trade signals with:
-- 🎯 Entry
-- 🛡️ Stop Loss
-- 🥇 TP1
-- 🥈 TP2
-- 🥉 TP3
+> A fullstack, AI-driven trading-analysis platform that reads the **Gold & Forex**
+> markets top-down across five timeframes, generates structured trade signals
+> (Entry · SL · TP1 · TP2 · TP3), and — the part most signal apps skip — **measures
+> its own track record** so the AI's quality can be *proven*, not just claimed.
 
-Built for speed, scale, clean architecture, and future growth. 💪
+<!-- Badges: swap the repo slug once published. Static badges render offline; wire the CI one up after adding the workflow in DEPLOYMENT.md. -->
+![Backend](https://img.shields.io/badge/backend-FastAPI%20%7C%20Python%203.12-009688)
+![Frontend](https://img.shields.io/badge/frontend-Next.js%2016%20%7C%20React%2019%20%7C%20TS-000000)
+![Database](https://img.shields.io/badge/database-PostgreSQL%2016-336791)
+![Tests](https://img.shields.io/badge/tests-~530%20backend%20%C2%B7%20146%20frontend-brightgreen)
+![AI](https://img.shields.io/badge/AI-Groq%20%2F%20Anthropic%20(provider--switched)-8A2BE2)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+---
+
+## 🔎 TL;DR for the reader in a hurry
+This repo is a **production-shaped** system, not a tutorial toy:
+- **~680 automated tests** (≈530 backend `pytest` + 146 frontend Vitest/RTL, plus Playwright route smoke) with `ruff`, `pyright`, and strict-TS/ESLint gates.
+- **Enforced MVC layering** on the backend — the import rules between `views → controllers → services → repositories` are written down *and* honoured, so the app is testable and deployable in pieces.
+- **Pure, IO-free domain cores** (outcome evaluation, performance/calibration maths, position sizing, the signal-quality gate) — fully **back-testable without a network or an AI key**.
+- **Provider Pattern everywhere** (AI, market data, calendar, notifier) — swap Groq↔Anthropic or add a data source by adding a file and an env var, with **zero controller changes**.
+- **A real feedback loop**: every signal's outcome is recorded, aggregated into win-rate / profit-factor / **confidence calibration**, and fed *back into the prompt* so the model calibrates against its own results.
+- **Real-time** Server-Sent Events + optional Telegram delivery, **fail-soft** everywhere (a provider outage degrades gracefully; it never fails a run).
+
+> 📖 The deep engineering story lives in [`backend/README.md`](backend/README.md),
+> [`frontend/README.md`](frontend/README.md), and [`PROJECT_DESCRIPTION.md`](PROJECT_DESCRIPTION.md).
+
+## 🌐 Live Demo & Screenshots
+- **Live app:** _add your Vercel URL here after deploying_ → see [`DEPLOYMENT.md`](DEPLOYMENT.md)
+- **API docs (dev):** `/api/docs` (Swagger) · `/api/redoc` · `/api/openapi.json`
+- **Screenshots:** drop a few PNGs in `docs/screenshots/` and embed them here — the dashboard, the `/performance` calibration chart, and a signal detail are the three that sell the project fastest.
+
+<!--
+![Dashboard](docs/screenshots/dashboard.png)
+![Performance & calibration](docs/screenshots/performance.png)
+![Signal detail](docs/screenshots/signal-detail.png)
+-->
+
+## 🧠 What it actually does
+For each active pair, on a schedule:
+1. **Fetches OHLCV** across `5m → 1d` (Twelve Data), with a **bar-close-aligned cache** so slow frames aren't re-fetched — a full multi-timeframe cycle fits inside the free-tier budget.
+2. **Computes indicators** per timeframe (RSI, MACD, EMA/SMA, Bollinger, ATR, ADX, regime, divergence) and market **structure** (swing highs/lows, support/resistance, premium/discount).
+3. **Asks an AI** (Smart-Money, trap-aware persona) for **two ideas per pair** — a **scalp** and a **swing** — always directional, with uncertainty expressed as a low `confidence`, never as a refusal to trade.
+4. **Gates** each idea through a deterministic **SignalGate** (reward:risk floor, trend agreement, news blackout) that decides whether a bias is *actually tradeable*.
+5. **Tracks the outcome** of every signal against fresh candles (TP/SL/expiry, realized R, MFE/MAE) and rolls it up into a **track record + calibration curve**.
+6. **Pushes** updates live (SSE) and optionally to **Telegram**, and can size the trade to your account (`POST /risk/position-size`).
 
 ## 🧱 Monorepo Structure
 ```text
 TradeSignalApp/
-├── PROJECT_DESCRIPTION.md
-├── README.md
-├── frontend/
+├── PROJECT_DESCRIPTION.md      # full product + architecture spec
+├── DEPLOYMENT.md               # free-tier "put it online" runbook (Vercel + Render + Neon)
+├── README.md                   # you are here
+├── frontend/                   # Next.js 16 + React 19 + TS + Tailwind 4
 │   ├── README.md
-│   ├── package.json
 │   └── src/
-└── backend/
+└── backend/                    # FastAPI + SQLAlchemy 2.0 (async) + PostgreSQL 16
     ├── README.md
     ├── app/
     ├── migrations/
     └── tests/
 ```
 
-## 🗺️ Product Roadmap
-- ✅ Phase 1: Automated signal generation
-- 🚧 Phase 1.5: Measurable, self-improving, real-time platform — outcome tracking, performance & calibration, macro awareness, real-time + notifications, risk sizing (see **Roadmap** below)
-- 👥 Phase 2: Auth + paid subscriptions
-- 📱 Phase 3: Mobile app (React Native / Expo)
-
-## 🥇 Current Focus
-Trading focus is **XAUUSD (Gold) only** for now — the Twelve Data free tier's
-per-minute limit is consumed by the multi-timeframe fetch for a single pair. The
-architecture stays fully multi-pair; only `ACTIVE_PAIRS` is narrowed.
-
-## 📍 Current Status
-- ✅ **Frontend Iterations 1-8 complete:** foundation → core UI → trading views →
-  quality/delivery → navigation & IA → real data depth → live & interactive →
-  quality & production (tests, a11y, SEO, monitoring, perf). **130 points.**
-- ✅ **Backend Iterations 1-4 complete:** core API skeleton → data layer (async ORM,
-  Alembic, repositories) → services + AI + scheduler → business logic + API
-  endpoints. **Iteration 5** (quality: unit/integration tests, lint/static checks)
-  done; Docker polish deferred until the deploy target is settled.
-- 📊 Always-on **dual-signal** engine live: every run emits a **scalp** + a **swing**
-  per pair from a **top-down multi-timeframe** read (5m → 1d), with a keep/adjust
-  feedback loop on open signals.
-- 🧠 **Smart-Money-hardened analyst prompt:** the model reasons over premium/discount
-  location, liquidity (sweeps, stop-hunts), structure shifts (BOS/CHoCH confirmed on
-  a close), and order-block / fair-value-gap entries — with liquidity-aware stops and
-  a confluence-counted, gate-aligned confidence rubric, so high-confidence signals are
-  earned, not inflated. A deterministic gate still owns whether a bias is tradeable.
-- 🚧 **Next up — Phase 1.5 roadmap:** backend Iterations 6-11 / frontend 9-13. The
-  keystone is **Iteration 6 (Signal Outcome Tracking)** — the platform generates
-  signals but doesn't yet measure them.
+## 🏗️ Architecture at a glance
+```
+                         ┌─────────────────────────────────────────────┐
+Twelve Data ── candles ─▶│  APScheduler ── AnalysisJob / OutcomeJob     │
+                         │        │ (error-isolating wrappers)          │
+Groq / Anthropic ◀─ AI ─│        ▼                                      │
+                         │  Controllers (own tx boundaries)             │
+                         │   fetch → indicators → structure → AI →      │
+                         │   gate → persist → publish event             │
+                         └───────┬──────────────────────┬───────────────┘
+                                 │                       │
+                          PostgreSQL 16            in-proc Event Bus
+                          (signals, runs,           │        │
+                           outcomes, cost)          ▼        ▼
+                                 │              SSE /stream   Telegram
+                                 ▼                  │
+                     FastAPI /api/v1 ◀────── Next.js frontend (Vercel)
+                     (envelope + central          React Query · Zustand
+                      error handling)             lightweight-charts
+```
+Every external integration sits behind an **ABC + factory**; every "maths" service is a **pure function**. That combination is what keeps ~680 tests fast and network-free.
 
 ## 🛠️ Core Stack
-- 🎨 Frontend: Next.js 16 + React 19 + TypeScript + Tailwind 4 (Zustand, React Query, lightweight-charts)
-- ⚙️ Backend: FastAPI + SQLAlchemy 2.0 (async) + PostgreSQL 16 + APScheduler
-- 🧠 AI: Groq (dev) / Anthropic (prod) — Provider Pattern, env-switched
-- 📊 Data: Twelve Data API (multi-timeframe OHLCV)
+- 🎨 **Frontend:** Next.js 16 · React 19 · TypeScript · Tailwind 4 · Zustand · React Query · lightweight-charts (Vitest + RTL + Playwright)
+- ⚙️ **Backend:** FastAPI · SQLAlchemy 2.0 async · PostgreSQL 16 · Alembic · APScheduler (pytest + ruff + pyright)
+- 🧠 **AI:** Groq (dev, free) / Anthropic (prod) via a Provider Pattern, env-switched, with **native structured output** (Anthropic tool-use / Groq JSON-mode)
+- 📊 **Data:** Twelve Data (multi-timeframe OHLCV) behind a caching provider
 
-## 🧭 Roadmap (Phase 1.5)
-The signal generator becomes a measurable, self-improving, real-time platform. Full
-task lists live in `backend/README.md` (Iterations 6-11) and `frontend/README.md`
-(Iterations 9-13).
+## 📍 Status — Phase 1.5 shipped ✅
+Everything below is **built, tested, and merged** (see the per-iteration checklists in the sub-READMEs):
 
-| # | Theme | Backend | Frontend |
-|---|---|---|---|
-| 1 | 🎯 Outcome tracking (track record) | It. 6 | It. 9 |
-| 2 | 📊 Performance & calibration | It. 7 | It. 10 |
-| 3 | 🧠 Smarter/cheaper AI (feedback loop, structured output, cost) | It. 8 | It. 13 |
-| 4 | 📰 Macro / economic-calendar awareness | It. 9 | It. 13 |
-| 5 | ⚡ Real-time (SSE) + notifications (Telegram) | It. 10 | It. 11 |
-| 6 | 🛡️ Risk & position sizing | It. 11 | It. 12 |
+| Capability | Backend | Frontend |
+|---|---|---|
+| 🎯 Signal engine (dual scalp+swing, multi-timeframe, keep/adjust loop) | It. 1–6 ✅ | It. 1–8 ✅ |
+| 📈 Outcome tracking (realized R, MFE/MAE, TP/SL/expiry) | It. 7 ✅ | It. 9 ✅ |
+| 📊 Performance & **confidence calibration** + equity curve | It. 8 ✅ | It. 10 ✅ |
+| 🧠 Smarter/cheaper AI (self-feedback prompt, structured output, cost tracking) | It. 9 ✅ | It. 13 ✅ |
+| 📰 Macro / economic-calendar awareness + deterministic quality gate | It. 10 ✅ | It. 13 ✅ |
+| ⚡ Real-time SSE + Telegram notifications | It. 11 ✅ | It. 11 ✅ |
+| 🛡️ Risk & position sizing | It. 12 ✅ | It. 12 ✅ |
 
-## 🏁 Quick Start Order
-1. 🗄️ Start PostgreSQL and make sure `backend/.env` points at it
-2. 📦 Install backend dependencies and apply migrations
-3. 🔌 Run the backend API on <http://localhost:8000>
-4. 🌐 Install frontend dependencies
-5. ▶️ Run the frontend on <http://localhost:3000>
+**Backend ≈ 203 story points · Frontend ≈ 206 story points · ~680 automated tests green.**
 
-## ▶️ Current Run Flow
-Open two terminals from the repo root: one for the backend and one for the
-frontend.
+### 🥇 Current trading focus
+Trading is scoped to **XAUUSD (Gold)** for now — the Twelve Data free tier's per-minute
+limit is consumed by the multi-timeframe fetch for a single pair. The architecture stays
+**fully multi-pair**; only `ACTIVE_PAIRS` is narrowed and nothing hard-codes Gold.
 
-### ⚙️ Backend
-Create `backend/.env` from `backend/.env.example`, then fill in at least
-`DATABASE_URL`. Add `AI_API_KEY` and `TWELVE_DATA_API_KEY` when you want live
-analysis instead of local/test-only flows.
+## 🏁 Quick Start
+Two terminals from the repo root. Full, copy-pasteable commands (Bash **and** PowerShell)
+live in the sub-READMEs; the short version:
 
-#### Bash (Git Bash on Windows)
 ```bash
+# 1) Backend  (http://localhost:8000)
 cd backend
-[ -f .env ] || cp .env.example .env
-python -m venv .venv
-source .venv/Scripts/activate
-python -m pip install --upgrade pip
+cp .env.example .env            # then fill DATABASE_URL (+ AI_API_KEY / TWELVE_DATA_API_KEY for live)
+python -m venv .venv && source .venv/Scripts/activate   # PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 alembic upgrade head
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
 
-#### PowerShell
-```powershell
-Set-Location backend
-if (-not (Test-Path .\.env)) { Copy-Item .\.env.example .\.env }
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements-dev.txt
-alembic upgrade head
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Backend checks:
-- 🩺 Health: <http://localhost:8000/api/v1/health>
-- 📚 Swagger UI: <http://localhost:8000/api/docs>
-
-### 🌐 Frontend
-The frontend reads the API URL from `frontend/.env.local`. For local development,
-use `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`.
-
-#### Bash
-```bash
+# 2) Frontend  (http://localhost:3000)
 cd frontend
 npm install
 npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
-#### PowerShell
-```powershell
-Set-Location frontend
-npm install
-npm run dev -- --hostname 127.0.0.1 --port 3000
+- 🩺 Health: <http://localhost:8000/api/v1/health>
+- 📚 Swagger: <http://localhost:8000/api/docs>
+- 👉 Detailed setup: [`backend/README.md`](backend/README.md) · [`frontend/README.md`](frontend/README.md)
+
+## 🚀 Deploy it (free)
+Want it online 24/7 for long-run testing without a budget? There's a full senior-DevOps
+runbook — **Vercel (frontend) + Render (backend) + Neon (Postgres)**, all free tiers,
+including how to keep the scheduler alive on a sleeping free instance:
+👉 **[`DEPLOYMENT.md`](DEPLOYMENT.md)**
+
+## 🧪 Verification
+```bash
+# Backend
+cd backend && pytest && ruff check . && ruff format --check .
+# Frontend
+cd frontend && npm run check      # typecheck + lint + vitest + build
 ```
 
-Frontend app:
-- 🖥️ <http://localhost:3000>
+## 🗺️ Roadmap (next phases)
+- 👥 **Phase 2:** Auth (JWT) + subscriptions (Stripe) + admin dashboard
+- 🔁 **Phase 2:** Backtesting module — replay the pure evaluators over historical data
+- 📱 **Phase 3:** Mobile app (React Native / Expo) — the `services/`, `hooks/`, `types/` split is already mobile-ready
+- 🐳 **DevOps:** Docker/compose polish (deferred until the deploy target settled — see [`DEPLOYMENT.md`](DEPLOYMENT.md))
 
-## 🧪 Current Verification
-- ✅ Frontend passes `npm run check` (typecheck + lint + Vitest + build); Playwright route-smoke in `e2e/`
-- ✅ Frontend routes verified locally: `/`, `/dashboard`, `/signals`, `/analysis`, `/analysis/[runId]`, `/pairs/XAUUSD`, `/signals/[signalId]`
-- ✅ Backend suite green: `pytest` → 274 passed, `ruff check`/`ruff format --check` clean (verified 2026-06-02)
-- ✅ Backend health endpoint wired to `GET /api/v1/health` (reports DB, scheduler, market_data, ai_provider)
-- ✅ `alembic upgrade head --sql` renders the full schema (pairs, analysis_runs, signals + native enums)
-- ✅ Analysis pipeline live: scheduled `AnalysisJob` runs the real `AnalysisController` (no placeholder), emitting scalp + swing signals per pair
-- ℹ️ Live-Postgres round-trips and real Twelve Data/Groq/Anthropic network calls are deferred; exercised via injected fakes, `httpx.MockTransport`, and `app.dependency_overrides`
+## 📄 License
+Released under the **MIT License** — see [`LICENSE`](LICENSE). _(Update the copyright holder
+name in that file if it doesn't match how you want to be credited.)_
 
-## 📚 Detailed Setup
-- 👉 Frontend plan: `frontend/README.md`
-- 👉 Backend plan: `backend/README.md`
+---
 
-## 🎉 Mission
-Ship a robust AI trading analysis platform with clean workflow, clear milestones, and production-ready foundations. Let's build it. 🔥
+*Built as a portfolio-grade, production-shaped system. If you're reviewing this to evaluate
+my work: start with the "Engineering highlights" TL;DR above, then the layering rules and
+"Captured decisions" sections in [`backend/README.md`](backend/README.md).* 🔥

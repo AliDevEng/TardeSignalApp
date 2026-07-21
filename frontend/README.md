@@ -3,6 +3,11 @@
 ## Goal
 Create a modern Next.js, React, TypeScript frontend with production-grade foundations for dashboards, charts, forms, state, and API integrations.
 
+> 🚀 **Deploying this online (free)?** See the repo-root [`DEPLOYMENT.md`](../DEPLOYMENT.md) —
+> Vercel with **Root Directory = `frontend`**; set `NEXT_PUBLIC_API_URL` to the deployed
+> backend's `/api/v1` URL and `NEXT_PUBLIC_SITE_URL` to the Vercel origin, then redeploy so the
+> vars bake into the build.
+
 ## Installed Versions
 Verified on 2026-05-08:
 

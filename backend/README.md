@@ -3,6 +3,13 @@
 ## ✅ Goal
 Build a scalable **FastAPI backend** with scheduler, indicator pipeline, AI provider abstraction, and PostgreSQL persistence.
 
+> 🚀 **Deploying this online (free)?** See the repo-root [`DEPLOYMENT.md`](../DEPLOYMENT.md)
+> — Render + Neon Postgres, including the one gotcha that matters here: on a free host that
+> sleeps, the in-process **APScheduler** stops, so the analysis/outcome jobs need the service
+> kept warm (or `SCHEDULER_ENABLED=false` + an external trigger). The start command
+> `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT` makes each deploy
+> self-migrating.
+
 ## 📌 Latest Versions (verified on 2026-04-22)
 - `fastapi`: `0.136.0`
 - `uvicorn`: `0.45.0`
